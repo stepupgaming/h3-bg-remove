@@ -1,5 +1,11 @@
 # Architecture
 
+This document describes the implemented baseline. For the complete record of
+reverse Ref2VA, TKG-style noise bias, hard background locking, neural matte
+fusion, dual-color solving, and future packed RGB+A training, see
+[`COMPLETE_CONCEPT.md`](COMPLETE_CONCEPT.md). For a visual version, open
+[`site/index.html`](site/index.html).
+
 ## Goal
 
 Expose one stable compiler contract:

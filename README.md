@@ -13,6 +13,22 @@ headless ComfyUI, not around a separate GUI.
 > API-format workflow, and headless runner are implemented. Latent noise bias and
 > background locking are documented experiments, not silently enabled features.
 
+## Start here
+
+- **[Open the self-contained H3 Chroma Hack website](docs/h3-chroma-hack.html)** for
+  the visual explanation. It restores the earlier seven-step site and includes
+  the later reverse two-video, matte-fusion, dual-pass, and native-alpha ideas.
+- **[Read the complete concept record](docs/COMPLETE_CONCEPT.md)** for every path
+  discussed, with explicit **Implemented / Next experiment / Optional / Future**
+  status labels.
+- [Read the current architecture](docs/ARCHITECTURE.md) for the code that exists
+  today.
+- [Read the experiment plan](docs/EXPERIMENT_PLAN.md) before spending GPU time.
+- [Read the sampler-surgery design](docs/LATENT_LOCK.md) for TKG-style noise
+  bias and hard per-step background locking.
+- [Read the matting integration contract](docs/MATTING_INTEGRATION.md) for
+  VideoMaMa, SAM2, and OmniMatteZero.
+
 ## The concept
 
 ```mermaid
@@ -130,7 +146,8 @@ There are three meaningful outcomes:
    preservation fidelity, not chroma. Compare direct VideoMaMa/SAM/OmniMatte on
    the original animation before doing sampler surgery.
 
-See [the experiment plan](docs/EXPERIMENT_PLAN.md) for the actual A/B matrix and
+See [the complete concept record](docs/COMPLETE_CONCEPT.md) for the full history,
+[the experiment plan](docs/EXPERIMENT_PLAN.md) for the actual A/B matrix, and
 [the architecture](docs/ARCHITECTURE.md) for implementation details.
 
 ## Research boundary
@@ -149,6 +166,7 @@ kept out of the default graph; see [LATENT_LOCK.md](docs/LATENT_LOCK.md).
 - [Official ComfyUI H3 R2V workflow template](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/video_minimax_h3_r2v.json)
 - [vLLM MiniMax H3 multi-video recipe](https://github.com/vllm-project/recipes/blob/main/models/MiniMaxAI/MiniMax-H3.yaml#L418-L485)
 - [TKG-DM paper and code link](https://arxiv.org/abs/2411.15580)
+- [`h3-game-sprites`](https://github.com/gary149/h3-game-sprites)
 
 ## License
 
