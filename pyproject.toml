@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "h3-bg-remove"
+version = "0.1.0"
+description = "Training-free H3 reverse-Ref2VA chroma-to-RGBA experiments for ComfyUI"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = [
+  "numpy>=1.24",
+  "Pillow>=10.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["h3_bg_remove*"]

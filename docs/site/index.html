@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A visual explanation of the training-free MiniMax H3 chroma-to-RGBA experiment.">
+  <title>H3 Chroma Hack — Training-free animation to RGBA</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070910;
+      --panel: #10131d;
+      --panel-2: #151a27;
+      --line: #292f41;
+      --ink: #f4f6fb;
+      --muted: #9aa3b8;
+      --green: #00ff71;
+      --green-soft: rgba(0, 255, 113, .12);
+      --cyan: #58ddff;
+      --purple: #9b7cff;
+      --magenta: #ff4fd8;
+      --orange: #ff9f43;
+      --danger: #ff5d6c;
+      --shadow: 0 28px 80px rgba(0, 0, 0, .35);
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 20% -10%, rgba(88, 221, 255, .13), transparent 30rem),
+        radial-gradient(circle at 85% 5%, rgba(155, 124, 255, .14), transparent 35rem),
+        var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+
+    a { color: inherit; }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+
+    .shell { width: min(1180px, calc(100% - 32px)); margin-inline: auto; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(18px);
+      background: rgba(7, 9, 16, .78);
+      border-bottom: 1px solid rgba(255,255,255,.07);
+    }
+    .topbar-inner {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; font-weight: 800; letter-spacing: -.02em; }
+    .brand-mark {
+      width: 34px;
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(0,255,113,.4);
+      border-radius: 10px;
+      background: var(--green-soft);
+      color: var(--green);
+      box-shadow: inset 0 0 24px rgba(0,255,113,.08);
+    }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    nav a { text-decoration: none; color: var(--muted); padding: 8px 10px; font-size: 14px; }
+    nav a:hover, nav a:focus-visible { color: var(--ink); }
+
+    .hero { padding: 92px 0 54px; text-align: center; }
+    .eyebrow-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255,255,255,.025);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .pill.live { border-color: rgba(0,255,113,.28); background: var(--green-soft); color: #7effad; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
+    h1 {
+      max-width: 980px;
+      margin: 0 auto;
+      font-size: clamp(44px, 7vw, 84px);
+      line-height: .98;
+      letter-spacing: -.06em;
+    }
+    .gradient-text {
+      background: linear-gradient(95deg, var(--green), var(--cyan) 45%, #b995ff 78%, var(--magenta));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero-copy { max-width: 760px; margin: 28px auto 0; color: var(--muted); font-size: clamp(17px, 2.2vw, 21px); }
+    .hero-copy strong { color: var(--ink); }
+    .hero-actions { margin-top: 30px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+      text-decoration: none;
+      font-weight: 750;
+    }
+    .button.primary { background: var(--green); border-color: var(--green); color: #041009; }
+
+    .notice {
+      margin: 22px auto 0;
+      max-width: 900px;
+      padding: 16px 18px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      text-align: left;
+      border: 1px solid rgba(88,221,255,.22);
+      border-radius: 15px;
+      background: rgba(88,221,255,.06);
+      color: #cbd4e8;
+    }
+    .notice b { color: var(--cyan); white-space: nowrap; }
+
+    section { padding: 64px 0; }
+    .section-head { display: grid; gap: 10px; margin-bottom: 28px; }
+    .kicker { color: var(--green); font-size: 12px; font-weight: 850; letter-spacing: .13em; text-transform: uppercase; }
+    h2 { margin: 0; max-width: 840px; font-size: clamp(30px, 5vw, 52px); line-height: 1.03; letter-spacing: -.045em; }
+    h3 { margin: 0; letter-spacing: -.02em; }
+    .section-head p { max-width: 790px; margin: 2px 0 0; color: var(--muted); font-size: 18px; }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(145deg, rgba(255,255,255,.025), transparent 45%), var(--panel);
+      box-shadow: var(--shadow);
+    }
+    .panel-pad { padding: clamp(18px, 3.5vw, 34px); }
+    .muted { color: var(--muted); }
+    .mono { font-family: "SFMono-Regular", Consolas, monospace; }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 9px;
+      align-items: stretch;
+    }
+    .flow-step {
+      min-height: 180px;
+      padding: 16px 13px;
+      position: relative;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--panel-2);
+    }
+    .flow-step:not(:last-child)::after {
+      content: "›";
+      position: absolute;
+      right: -10px;
+      top: 50%;
+      z-index: 2;
+      width: 20px;
+      height: 20px;
+      display: grid;
+      place-items: center;
+      transform: translateY(-50%);
+      border-radius: 50%;
+      background: var(--bg);
+      color: var(--green);
+      font-size: 20px;
+    }
+    .flow-num { color: var(--green); font: 800 12px/1 monospace; }
+    .flow-icon { margin: 22px 0 16px; font-size: 26px; }
+    .flow-step h3 { font-size: 15px; }
+    .flow-step p { margin: 7px 0 0; color: var(--muted); font-size: 12px; }
+
+    .two-video {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1.15fr;
+      gap: 16px;
+      align-items: center;
+    }
+    .video-card { padding: 18px; min-height: 290px; }
+    .screen {
+      aspect-ratio: 16 / 10;
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 13px;
+      border: 1px solid rgba(255,255,255,.1);
+      background: #171b28;
+    }
+    .screen.performance {
+      background:
+        radial-gradient(circle at 50% 35%, #ffd8a8 0 8%, transparent 9%),
+        radial-gradient(ellipse at 50% 65%, #6255d8 0 18%, transparent 19%),
+        linear-gradient(135deg, #203749, #45255e 54%, #151a25);
+    }
+    .screen.performance::before {
+      content: "";
+      position: absolute;
+      inset: 20% 35% 12%;
+      border-radius: 48% 48% 22% 22%;
+      background: linear-gradient(#deb47f 0 28%, #725cff 29% 100%);
+      box-shadow: 0 20px 38px rgba(0,0,0,.4);
+    }
+    .screen.plate { background: #00ff41; }
+    .screen.output { background: #00ff41; }
+    .screen.output::before {
+      content: "";
+      position: absolute;
+      inset: 20% 35% 12%;
+      border-radius: 48% 48% 22% 22%;
+      background: linear-gradient(#deb47f 0 28%, #725cff 29% 100%);
+      box-shadow: 0 18px 30px rgba(0,80,20,.2);
+    }
+    .screen-label {
+      position: absolute;
+      left: 10px;
+      bottom: 10px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      background: rgba(0,0,0,.65);
+      font: 700 11px/1.1 monospace;
+    }
+    .video-card h3 { font-size: 18px; }
+    .video-card p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+    .operator { color: var(--green); font-size: 30px; font-weight: 300; }
+    .operator.h3 {
+      width: 58px;
+      height: 58px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(155,124,255,.35);
+      border-radius: 16px;
+      background: rgba(155,124,255,.1);
+      color: #c8b9ff;
+      font: 850 14px/1 monospace;
+    }
+
+    .mode-layout { display: grid; grid-template-columns: .8fr 1.2fr; gap: 18px; }
+    .mode-tabs { display: grid; gap: 8px; }
+    .mode-tab {
+      width: 100%;
+      padding: 14px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel-2);
+      cursor: pointer;
+      text-align: left;
+    }
+    .mode-tab[aria-selected="true"] { border-color: rgba(0,255,113,.45); background: var(--green-soft); }
+    .mode-tab small { color: var(--muted); }
+    .status-tag { padding: 4px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+    .status-tag.done { color: #7effad; background: var(--green-soft); }
+    .status-tag.next { color: #ffd29c; background: rgba(255,159,67,.12); }
+    .mode-detail { min-height: 324px; padding: 26px; }
+    .mode-detail-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .mode-detail h3 { font-size: 26px; }
+    .mode-detail p { color: var(--muted); }
+    .code-block {
+      margin-top: 18px;
+      padding: 16px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #090b12;
+      color: #c7d2e8;
+      font: 13px/1.65 "SFMono-Regular", Consolas, monospace;
+      white-space: pre;
+    }
+
+    .chooser { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .preset-row, .swatches { display: flex; flex-wrap: wrap; gap: 9px; }
+    .preset {
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel-2);
+      cursor: pointer;
+    }
+    .preset.active { color: var(--green); border-color: rgba(0,255,113,.4); }
+    .palette-preview {
+      margin-top: 18px;
+      min-height: 142px;
+      padding: 20px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #0b0d14;
+    }
+    .character-colors { display: flex; }
+    .character-colors span { width: 54px; height: 78px; margin-left: -8px; border: 3px solid #0b0d14; border-radius: 13px; transform: rotate(var(--tilt)); }
+    .character-colors span:first-child { margin-left: 0; }
+    .swatch {
+      width: 48px;
+      height: 48px;
+      position: relative;
+      border: 2px solid transparent;
+      border-radius: 12px;
+      background: var(--swatch);
+      cursor: pointer;
+    }
+    .swatch.winner { border-color: white; box-shadow: 0 0 0 3px var(--green), 0 0 30px color-mix(in srgb, var(--swatch), transparent 55%); }
+    .swatch.winner::after { content: "✓"; position: absolute; right: -7px; top: -8px; width: 21px; height: 21px; display: grid; place-items: center; border-radius: 50%; background: white; color: #07100a; font-size: 12px; font-weight: 900; }
+    .key-readout { margin-top: 18px; display: flex; align-items: center; gap: 12px; }
+    .key-chip { width: 44px; height: 44px; border-radius: 11px; background: var(--chosen-key); border: 1px solid rgba(255,255,255,.35); }
+    .key-readout strong { display: block; font-size: 20px; }
+
+    .mask-demo { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .mask-stage {
+      min-height: 320px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background:
+        linear-gradient(45deg, rgba(255,255,255,.035) 25%, transparent 25% 75%, rgba(255,255,255,.035) 75%),
+        linear-gradient(45deg, rgba(255,255,255,.035) 25%, transparent 25% 75%, rgba(255,255,255,.035) 75%),
+        #0a0c13;
+      background-position: 0 0, 16px 16px;
+      background-size: 32px 32px;
+    }
+    .mask-halo, .mask-person { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -48%); border-radius: 46% 46% 24% 24%; }
+    .mask-halo { width: 38%; height: 74%; background: rgba(0,255,113,.18); border: 2px dashed rgba(0,255,113,.75); box-shadow: 0 0 55px rgba(0,255,113,.12); }
+    .mask-person { width: 24%; height: 58%; background: linear-gradient(#c79872 0 24%, #7963f2 25%); }
+    .mask-person::before { content: ""; position: absolute; width: 45%; aspect-ratio: 1; left: 28%; top: -20%; border-radius: 50%; background: #d7ae87; }
+    .callouts { display: grid; gap: 10px; align-content: center; }
+    .callout { padding: 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+    .callout strong { display: block; margin-bottom: 4px; }
+    .callout span { color: var(--muted); font-size: 14px; }
+
+    .alpha-lab { display: grid; grid-template-columns: .85fr 1.15fr; gap: 22px; }
+    .edge-preview {
+      min-height: 320px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      border-radius: 16px;
+      background: conic-gradient(#fff 25%, #b8bec9 0 50%, #fff 0 75%, #b8bec9 0) 0 0 / 38px 38px;
+    }
+    .edge-object {
+      width: 190px;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: rgba(121,99,242,var(--edge-alpha));
+      box-shadow: 0 0 40px rgba(121,99,242,calc(var(--edge-alpha) * .6));
+      transition: .15s ease;
+    }
+    .slider-row { margin-top: 20px; }
+    input[type="range"] { width: 100%; accent-color: var(--green); }
+    .equation { margin-top: 16px; padding: 14px; border-radius: 12px; background: #090b12; border: 1px solid var(--line); font-family: monospace; color: #cbd7eb; }
+
+    .fusion-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .fusion-source { padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); }
+    .fusion-source .icon { font-size: 25px; }
+    .fusion-source h3 { margin-top: 18px; font-size: 16px; }
+    .fusion-source p { color: var(--muted); font-size: 13px; }
+    .fusion-arrow { margin: 16px 0; text-align: center; color: var(--green); font-size: 26px; }
+    .final-alpha { padding: 20px; text-align: center; border: 1px solid rgba(0,255,113,.3); border-radius: 14px; background: var(--green-soft); }
+
+    .comparison { width: 100%; border-collapse: collapse; overflow: hidden; }
+    .comparison th, .comparison td { padding: 14px 13px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    .comparison th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+    .comparison tr:last-child td { border-bottom: 0; }
+    .comparison td:first-child { font-weight: 750; }
+    .check { color: var(--green); }
+    .warn { color: var(--orange); }
+
+    .dual { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 14px; align-items: center; }
+    .plate-mini { min-height: 190px; display: grid; place-items: center; border-radius: 15px; background: var(--plate); border: 1px solid rgba(255,255,255,.16); color: #050505; font-weight: 900; }
+    .plate-mini span { padding: 6px 9px; border-radius: 7px; background: rgba(255,255,255,.72); }
+    .dual-result { min-height: 190px; display: grid; place-items: center; border-radius: 15px; border: 1px dashed rgba(88,221,255,.45); background: rgba(88,221,255,.07); text-align: center; padding: 20px; }
+
+    .roadmap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .roadmap-card { padding: 22px; position: relative; }
+    .roadmap-card .phase { color: var(--green); font: 800 12px/1 monospace; }
+    .roadmap-card h3 { margin-top: 18px; font-size: 21px; }
+    .roadmap-card p { color: var(--muted); }
+    .roadmap-card.current { border-color: rgba(0,255,113,.32); }
+
+    .repo-map { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .repo-item { display: flex; align-items: flex-start; gap: 12px; padding: 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+    .repo-item .marker { width: 23px; height: 23px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: var(--green-soft); color: var(--green); font-size: 12px; font-weight: 900; }
+    .repo-item strong { display: block; }
+    .repo-item span { color: var(--muted); font-size: 13px; }
+
+    footer { padding: 42px 0 60px; color: var(--muted); text-align: center; border-top: 1px solid rgba(255,255,255,.06); }
+    footer strong { color: var(--ink); }
+
+    @media (max-width: 980px) {
+      .flow { grid-template-columns: repeat(2, 1fr); }
+      .flow-step:not(:last-child)::after { display: none; }
+      .two-video { grid-template-columns: 1fr; }
+      .operator { transform: rotate(90deg); justify-self: center; }
+      .operator.h3 { transform: none; }
+      .mode-layout, .chooser, .mask-demo, .alpha-lab { grid-template-columns: 1fr; }
+      .fusion-grid { grid-template-columns: repeat(2, 1fr); }
+      .dual { grid-template-columns: 1fr; }
+      .dual .operator { transform: rotate(90deg); }
+      .roadmap { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      .shell { width: min(100% - 22px, 1180px); }
+      .topbar-inner { align-items: flex-start; padding: 13px 0; }
+      nav { display: none; }
+      .hero { padding-top: 64px; }
+      .notice { display: block; }
+      .notice b { display: block; margin-bottom: 6px; }
+      .flow, .fusion-grid, .repo-map { grid-template-columns: 1fr; }
+      .comparison { display: block; overflow-x: auto; white-space: nowrap; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand"><span class="brand-mark">H3</span><span>Chroma Hack</span></div>
+      <nav aria-label="Page sections">
+        <a href="#pipeline">Pipeline</a>
+        <a href="#two-video">Two-video</a>
+        <a href="#sampler">Sampler</a>
+        <a href="#matting">Matting</a>
+        <a href="#roadmap">Roadmap</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="shell hero">
+      <div class="eyebrow-row">
+        <span class="pill live"><span class="dot"></span> Zero-training experiment</span>
+        <span class="pill">MiniMax H3 Ref2VA</span>
+        <span class="pill">Headless ComfyUI</span>
+      </div>
+      <h1>Make Ref2VA generate a <span class="gradient-text">keyable plate</span> on purpose.</h1>
+      <p class="hero-copy">Generate the best animation first. Then compile it into a transparent asset using a controlled chroma pass, optional sampler enforcement, and fractional alpha extraction.</p>
+      <div class="hero-actions">
+        <a class="button primary" href="#two-video">See the implemented path</a>
+        <a class="button" href="#sampler">Understand background locking</a>
+      </div>
+      <div class="notice">
+        <b>What changed:</b>
+        <span>The original seven-step site focused on latent bias and locking. The repository now tests a cheaper idea first: give Ref2VA the finished animation as Video 1 and a perfect chroma plate as Video 2. Sampler locking remains the fallback if H3 understands the task but refuses to keep the plate flat.</span>
+      </div>
+    </div>
+
+    <section id="pipeline">
+      <div class="shell">
+        <div class="section-head">
+          <span class="kicker">The original zero-training concept</span>
+          <h2>Seven steps from ordinary video to controlled alpha.</h2>
+          <p>Nothing here requires changing H3's weights. The interventions operate through references, H3's frozen VAE, the starting noise, and the sampling process.</p>
+        </div>
+        <div class="flow">
+          <article class="flow-step"><span class="flow-num">01</span><div class="flow-icon">🎬</div><h3>Source animation</h3><p>A finished character performance. Background quality is irrelevant.</p></article>
+          <article class="flow-step"><span class="flow-num">02</span><div class="flow-icon">🎨</div><h3>Adaptive key</h3><p>Choose the saturated color farthest from the subject palette.</p></article>
+          <article class="flow-step"><span class="flow-num">03</span><div class="flow-icon">🧊</div><h3>H3 key latent</h3><p>Encode a solid-color video through H3's own frozen VAE.</p></article>
+          <article class="flow-step"><span class="flow-num">04</span><div class="flow-icon">◎</div><h3>Rough safe region</h3><p>A generously dilated tracker mask, not the final matte.</p></article>
+          <article class="flow-step"><span class="flow-num">05</span><div class="flow-icon">⚙</div><h3>Bias or lock</h3><p>Encourage or enforce the plate while H3 denoises.</p></article>
+          <article class="flow-step"><span class="flow-num">06</span><div class="flow-icon">🟩</div><h3>Chroma output</h3><p>The character is generated against a known uniform color.</p></article>
+          <article class="flow-step"><span class="flow-num">07</span><div class="flow-icon">◐</div><h3>Soft alpha</h3><p>Perceptual color distance becomes fractional opacity.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="two-video">
+      <div class="shell">
+        <div class="section-head">
+          <span class="kicker">Implemented first</span>
+          <h2>The simpler reverse two-video Ref2VA experiment.</h2>
+          <p>Before touching the sampler, determine whether H3 already understands the inverse of its published multi-video composition example.</p>
+        </div>
+        <div class="two-video">
+          <article class="panel video-card">
+            <div class="screen performance"><span class="screen-label">VIDEO 1</span></div>
+            <h3>Finished animation</h3>
+            <p>Supplies character, identity, exact motion, timing, expression, effects, and framing.</p>
+          </article>
+          <div class="operator">+</div>
+          <article class="panel video-card">
+            <div class="screen plate"><span class="screen-label">VIDEO 2 · #00FF41</span></div>
+            <h3>Perfect static plate</h3>
+            <p>Supplies nothing except a flat, featureless, frame-matched background.</p>
+          </article>
+          <div class="operator h3">H3</div>
+          <article class="panel video-card">
+            <div class="screen output"><span class="screen-label">KEYABLE OUTPUT</span></div>
+            <h3>Generative restaging</h3>
+            <p>Preserve Video 1's subject. Replace every other pixel with Video 2.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="adaptive-key">
+      <div class="shell">
+        <div class="section-head">
+          <span class="kicker">Adaptive chroma</span>
+          <h2>Not the least-common RGB value. The safest perceptual color.</h2>
+          <p>Select a character palette below. The example chooses a saturated candidate far from its important colors in OKLab.</p>
+        </div>
+        <div class="chooser">
+          <div class="panel panel-pad">
+            <h3>Subject palette</h3>
+            <p class="muted">A rough SAM mask can restrict analysis to the subject. Without one, the full video is sampled conservatively.</p>
+            <div class="preset-row" role="tablist" aria-label="Character palette presets">
+              <button class="preset active" data-preset="knight">Blue knight</button>
+              <button class="preset" data-preset="fairy">Pink fairy</button>
+              <button class="preset" data-preset="goblin">Green goblin</button>
+              <button class="preset" data-preset="wizard">Purple wizard</button>
+            </div>
+            <div class="palette-preview"><div class="character-colors" id="characterColors" aria-label="Selected subject colors"></div></div>
+          </div>
+          <div class="panel panel-pad">
+            <h3>Candidate keys</h3>
+            <p class="muted">The glowing swatch is the chosen plate for this example.</p>
+            <div class="swatches" id="keySwatches" aria-label="Candidate key colors"></div>
+            <div class="key-readout" style="--chosen-key:#ff00ff">
+              <span class="key-chip" aria-hidden="true"></span>
+              <div><span class="muted">Selected key</span><strong class="mono" id="keyHex">#FF00FF</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sampler">
+      <div class="shell">
+        <div class="section-head">
+          <span class="kicker">Fallback sampler surgery</span>
+          <h2>Ask, encourage, enforce—or combine all three.</h2>
+          <p>Choose a mode to see precisely what changes. The repository currently implements Prompt mode; the other modes are specified next experiments.</p>
+        </div>
+        <div class="mode-layout">
+          <div class="mode-tabs" role="tablist" aria-label="Sampler intervention modes">
+            <button class="mode-tab" data-mode="prompt" aria-selected="true"><span><strong>Prompt</strong><br><small>Two-video Ref2VA</small></span><span class="status-tag done">Implemented</span></button>
+            <button class="mode-tab" data-mode="bias" aria-selected="false"><span><strong>Latent color bias</strong><br><small>TKG-style starting noise</small></span><span class="status-tag next">Next</span></button>
+            <button class="mode-tab" data-mode="lock" aria-selected="false"><span><strong>Chroma lock</strong><br><small>Per-step spatial restore</small></span><span class="status-tag next">Next</span></button>
+            <button class="mode-tab" data-mode="hybrid" aria-selected="false"><span><strong>Hybrid</strong><br><small>Prompt + bias + lock</small></span><span class="status-tag next">Preferred</span></button>
+          </div>
+          <article class="panel mode-detail" aria-live="polite">
+            <div class="mode-detail-top"><span class="kicker" id="modeKicker">Current baseline</span><span class="pill" id="modeTraining">No training</span></div>
+            <h3 id="modeTitle">Semantic two-video Ref2VA</h3>
+            <p id="modeCopy">H3 sees the finished animation and the flat plate as separate references. The prompt assigns character and motion to Video 1, background to Video 2.</p>
+            <div class="code-block" id="modeCode">&lt;Video 1&gt; = character + exact motion
+&lt;Video 2&gt; = perfectly uniform plate
+
+H3: preserve Video 1; replace everything else with Video 2</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="mask">
+      <div class="shell">
+        <div class="section-head">
+          <span class="kicker">The mask is allowed to be rough</span>
+          <h2>It defines freedom, not final transparency.</h2>
+          <p>A tracked safe region only tells the locked sampler where H3 may generate. Chroma and neural matting recover the precise edge afterward.</p>
+        </div>
+        <div class="mask-demo">
+          <div class="mask-stage" aria-label="Character with a generously expanded safe-region mask">
+            <div class="mask-halo"></div><div class="mask-person"></div>
+          </div>
+          <div class="callouts">
+            <div class="callout"><strong>Inside the dashed region</strong><span>H3 is free to generate hair, cloth, limbs, blur, smoke, particles, and secondary motion.</span></div>
+            <div class="callout"><strong>Outside the region</strong><span>The sampler restores the known plate latent instead of allowing scenery to grow.</span></div>
+            <div class="callout"><strong>At the exact contour</strong><span>No precision is required yet. The final matte comes from chroma distance and optional neural evidence.</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="alpha">
+      <div class="shell">
+        <div class="section-head">
+          <span class="kicker">Known color becomes opacity</span>
+          <h2>Chroma can preserve fractional coverage.</h2>
+          <p>When H3 renders an edge against a known background, the plate contribution contains information about anti-aliasing, motion blur, hair, smoke, and glow.</p>
+        </div>
+        <div class="alpha-lab">
+          <div class="edge-preview" style="--edge-alpha:.55"><div class="edge-object" aria-label="Fractionally transparent edge preview"></div></div>
+          <div class="panel panel-pad">
+            <h3>Fractional alpha decoder</h3>
+            <p class="muted">Move the slider. The same compositing equation applies to each decoded pixel.</p>
+            <div class="slider-row"><label for="alphaSlider">Estimated alpha: <strong id="alphaValue">0.55</strong></label><input id="alphaSlider" type="range" min="0" max="100" value="55"></div>
+            <div class="equation">C = αF + (1 − α)K<br>F ≈ (C − (1 − α)K) / α</div>
+            <p class="muted">The recovery fades in only where alpha is numerically safe. Exact or near-key pixels become transparent; far colors become opaque.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="matting">
+      <div class="shell">
+        <div class="section-head">
+          <span class="kicker">Matting models become finishers</span>
+          <h2>Keep multiple sources of alpha evidence.</h2>
+          <p>The controlled plate turns VideoMaMa, SAM2, and OmniMatteZero from desperate background removers into targeted refinement signals.</p>
+        </div>
+        <div class="fusion-grid">
+          <article class="fusion-source"><div class="icon">🎨</div><h3>Chroma distance</h3><p>Known plate contribution, clean interior/background classification, fractional edges.</p></article>
+          <article class="fusion-source"><div class="icon">◎</div><h3>SAM2</h3><p>Temporal subject tracking, silhouette persistence, coarse identity consistency.</p></article>
+          <article class="fusion-source"><div class="icon">〰</div><h3>VideoMaMa</h3><p>Hair, fur, blur, transparent cloth, and difficult soft boundaries.</p></article>
+          <article class="fusion-source"><div class="icon">✦</div><h3>OmniMatteZero</h3><p>Shadows, reflections, glow, smoke, particles, and layered phenomena.</p></article>
+        </div>
+        <div class="fusion-arrow">↓</div>
+        <div class="final-alpha"><strong>Confidence selection or measured matte fusion → final temporal alpha</strong></div>
+      </div>
+    </section>
+
+    <section id="comparison">
+      <div class="shell">
+        <div class="section-head">
+          <span class="kicker">What is practically different?</span>
+          <h2>One-pass sprites, reverse Ref2VA, and native alpha solve different constraints.</h2>
+        </div>
+        <div class="panel panel-pad">
+          <table class="comparison">
+            <thead><tr><th>Approach</th><th>Main idea</th><th>Best property</th><th>Main risk</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>h3-game-sprites style</td><td>Animate a still already on chroma</td><td>Only one H3 pass</td><td>Chroma constraint may limit animation</td><td class="check">Existing baseline</td></tr>
+              <tr><td>Reverse two-video Ref2VA</td><td>Restage finished animation onto Video 2</td><td>Creative animation is separate from compilation</td><td>Second pass may regenerate subject</td><td class="check">Implemented</td></tr>
+              <tr><td>Bias / background lock</td><td>Control plate inside the sampler</td><td>Uniformity is encouraged or enforced</td><td>Needs exact H3 sampler integration</td><td class="warn">Next experiment</td></tr>
+              <tr><td>Packed RGB+A LoRA</td><td>Generate RGB and opacity together</td><td>Highest theoretical ceiling</td><td>Requires training and data</td><td class="warn">Future</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="dual-pass">
+      <div class="shell">
+        <div class="section-head">
+          <span class="kicker">Optional dual-background solver</span>
+          <h2>Two known plates reveal more—if the foreground stays identical.</h2>
+          <p>Green and magenta passes can mathematically strengthen alpha estimation, but generative differences between passes may destroy the assumption.</p>
+        </div>
+        <div class="dual">
+          <div class="plate-mini" style="--plate:#00ff41"><span>Pass A · Green</span></div>
+          <div class="operator">+</div>
+          <div class="plate-mini" style="--plate:#ff00ff"><span>Pass B · Magenta</span></div>
+          <div class="operator">→</div>
+          <div class="dual-result"><div><strong>Dual-background solve</strong><br><span class="muted">Only after same-seed subject stability and optical-flow alignment are measured.</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="roadmap">
+      <div class="shell">
+        <div class="section-head">
+          <span class="kicker">One stable compiler contract</span>
+          <h2>Start cheap. Escalate only for the failure you actually observe.</h2>
+        </div>
+        <div class="roadmap">
+          <article class="panel roadmap-card current"><span class="phase">NOW · NO TRAINING</span><h3>Reverse Ref2VA compiler</h3><p>Two videos, adaptive plate, soft chroma alpha, neural matte inputs, RGBA sequence output.</p><span class="status-tag done">Implemented</span></article>
+          <article class="panel roadmap-card"><span class="phase">NEXT · NO TRAINING</span><h3>Bias and background lock</h3><p>Patch the H3 sampler with off, bias, lock, and hybrid modes after plate-only failure is demonstrated.</p><span class="status-tag next">Specified</span></article>
+          <article class="panel roadmap-card"><span class="phase">FUTURE · TRAINING</span><h3>Packed RGB+A LoRA</h3><p>Teach Ref2VA that one packed latent region is animation and the other is its corresponding opacity field.</p><span class="status-tag next">Research</span></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="repo">
+      <div class="shell">
+        <div class="section-head"><span class="kicker">Repository coverage</span><h2>The concept is preserved even where code is not implemented yet.</h2></div>
+        <div class="repo-map">
+          <div class="repo-item"><span class="marker">✓</span><div><strong>Reverse two-video workflow</strong><span>Runnable API-format headless ComfyUI graph.</span></div></div>
+          <div class="repo-item"><span class="marker">✓</span><div><strong>Adaptive OKLab key selection</strong><span>Pure NumPy core plus Comfy node.</span></div></div>
+          <div class="repo-item"><span class="marker">✓</span><div><strong>Chroma alpha and spill recovery</strong><span>Fractional matte and RGBA sequence writer.</span></div></div>
+          <div class="repo-item"><span class="marker">✓</span><div><strong>Neural matte fusion contract</strong><span>Generic MASK inputs for SAM2, VideoMaMa, and OmniMatteZero.</span></div></div>
+          <div class="repo-item"><span class="marker">→</span><div><strong>TKG-style noise bias</strong><span>Formula, calibration plan, insertion boundary, and comparison mode documented.</span></div></div>
+          <div class="repo-item"><span class="marker">→</span><div><strong>Hard latent background lock</strong><span>Scheduler, mask, nested-latent, and sigma requirements documented.</span></div></div>
+          <div class="repo-item"><span class="marker">→</span><div><strong>Dual-color solver</strong><span>Mathematical benefit and generative-consistency caveat preserved.</span></div></div>
+          <div class="repo-item"><span class="marker">→</span><div><strong>Packed RGB+A future</strong><span>Representation, split-before-decode wrapper, and training gates documented.</span></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer><div class="shell"><strong>H3 Chroma Hack</strong><br>A visual map of the zero-training bridge to a future native-alpha animation compiler.</div></footer>
+
+  <script>
+    const modeData = {
+      prompt: {
+        kicker: "Current baseline",
+        title: "Semantic two-video Ref2VA",
+        copy: "H3 sees the finished animation and the flat plate as separate references. The prompt assigns character and motion to Video 1, background to Video 2.",
+        code: "<Video 1> = character + exact motion\n<Video 2> = perfectly uniform plate\n\nH3: preserve Video 1; replace everything else with Video 2"
+      },
+      bias: {
+        kicker: "Soft sampler intervention",
+        title: "TKG-style latent color bias",
+        copy: "Encode solid-color videos through H3's frozen VAE, measure their 24-channel signatures, then shift only the background portion of the initial noise toward the chosen key.",
+        code: "z_key = vae.encode(solid_key_video)\nmu_key = mean(z_key, time, height, width)\n\nnoise_bg = noise_bg + strength * normalize(mu_key)"
+      },
+      lock: {
+        kicker: "Hard sampler intervention",
+        title: "Per-step chroma background lock",
+        copy: "After every H3 denoising step, restore the correctly noised plate latent outside a generously dilated subject region. H3 is free inside and constrained outside.",
+        code: "# M=1: H3 may generate\n# M=0: restore known plate at current sigma\n\nvideo_x = M * generated_x + (1 - M) * plate_x_sigma"
+      },
+      hybrid: {
+        kicker: "Strongest theoretical mode",
+        title: "Prompt + adaptive key + bias + lock",
+        copy: "Semantic references explain the task, biased noise makes the desired color easy to form, and spatial locking prevents other background content from surviving.",
+        code: "adaptive Video 2 reference\n      +\nTKG-style background noise bias\n      +\nper-step spatial latent restore\n      ↓\ncontrolled chroma performance"
+      }
+    };
+
+    document.querySelectorAll('.mode-tab').forEach((button) => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('.mode-tab').forEach((tab) => tab.setAttribute('aria-selected', 'false'));
+        button.setAttribute('aria-selected', 'true');
+        const data = modeData[button.dataset.mode];
+        document.getElementById('modeKicker').textContent = data.kicker;
+        document.getElementById('modeTitle').textContent = data.title;
+        document.getElementById('modeCopy').textContent = data.copy;
+        document.getElementById('modeCode').textContent = data.code;
+      });
+    });
+
+    const paletteData = {
+      knight: { colors: ['#123b73','#235ea8','#8a9eb7','#d2a267'], key: '#FF00FF' },
+      fairy:  { colors: ['#ff77bd','#ffb4dc','#f8df82','#9c6ee8'], key: '#00FF41' },
+      goblin: { colors: ['#397e40','#6ca34f','#77503b','#d2b54c'], key: '#FF00FF' },
+      wizard: { colors: ['#58388e','#9468d7','#263660','#d8b08a'], key: '#00FF41' }
+    };
+    const candidateKeys = ['#00FF41','#FF00FF','#00E5FF','#2F00FF','#FFFF00','#FF3B00'];
+    const colorsNode = document.getElementById('characterColors');
+    const swatchesNode = document.getElementById('keySwatches');
+    const keyHexNode = document.getElementById('keyHex');
+    const keyReadout = document.querySelector('.key-readout');
+
+    function renderPalette(name) {
+      const data = paletteData[name];
+      colorsNode.innerHTML = data.colors.map((color, index) => `<span style="background:${color};--tilt:${(index - 1.5) * 4}deg" title="${color}"></span>`).join('');
+      swatchesNode.innerHTML = candidateKeys.map((key) => `<button class="swatch ${key === data.key ? 'winner' : ''}" style="--swatch:${key}" aria-label="${key}${key === data.key ? ', selected' : ''}"></button>`).join('');
+      keyHexNode.textContent = data.key;
+      keyReadout.style.setProperty('--chosen-key', data.key);
+    }
+    document.querySelectorAll('.preset').forEach((button) => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('.preset').forEach((item) => item.classList.remove('active'));
+        button.classList.add('active');
+        renderPalette(button.dataset.preset);
+      });
+    });
+    renderPalette('knight');
+
+    const alphaSlider = document.getElementById('alphaSlider');
+    const edgePreview = document.querySelector('.edge-preview');
+    const alphaValue = document.getElementById('alphaValue');
+    alphaSlider.addEventListener('input', () => {
+      const alpha = Number(alphaSlider.value) / 100;
+      edgePreview.style.setProperty('--edge-alpha', alpha.toFixed(2));
+      alphaValue.textContent = alpha.toFixed(2);
+    });
+  </script>
+</body>
+</html>
